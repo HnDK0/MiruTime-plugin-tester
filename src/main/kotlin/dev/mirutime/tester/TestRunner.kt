@@ -38,8 +38,11 @@ data class ImageAnalysis(
     val code: Int,
     val size: Int,
     val contentType: String,
-    // Hash of the first 200 bytes: identical hashes across several images mean
-    // the site served the same placeholder over and over.
+    // Hash of the file's first 200 bytes plus a 200-byte window from the middle.
+    // Identical hashes across several images mean the site served the same
+    // placeholder over and over. The middle window matters: some sites stamp
+    // every image with a byte-identical EXIF/APP1 header, so a prefix-only hash
+    // collides on genuinely different pages.
     val firstBytesHash: Int,
 )
 
@@ -1648,9 +1651,21 @@ class TestRunner(
         val response = raw.get(sourceId, url, headers = mapOf("Referer" to referer))
         val bytes = response.bodyAsBytes()
         val contentType = response.headers["Content-Type"] ?: ""
+        // Hash the first 200 bytes AND a 200-byte window from the middle: some
+        // sites stamp every image with a byte-identical EXIF/APP1 header, so a
+        // prefix-only hash collides across genuinely different pages. Real
+        // placeholders are identical everywhere, so stub detection is preserved.
         var hash = 0
-        for (i in 0 until minOf(200, bytes.size)) {
+        val prefixEnd = minOf(200, bytes.size)
+        for (i in 0 until prefixEnd) {
             hash = 31 * hash + (bytes[i].toInt() and 0xFF)
+        }
+        if (bytes.size > 400) {
+            val mid = bytes.size / 2
+            val midEnd = minOf(mid + 200, bytes.size)
+            for (i in mid until midEnd) {
+                hash = 31 * hash + (bytes[i].toInt() and 0xFF)
+            }
         }
         return ImageAnalysis(url, response.status.value, bytes.size, contentType, hash)
     }
