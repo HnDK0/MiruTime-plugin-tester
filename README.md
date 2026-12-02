@@ -16,6 +16,12 @@ CLI-тул для отладки Lua-плагинов NoveLA: гоняет пл�
 - JDK 17+ (тулчейн Gradle — 21).
 - `python3` + `DrissionPage` + браузер Brave — только для CF-bypass
   (опционально; без них тул просто деградирует в `CfChallengeRequired`).
+  Рекомендуемая установка в локальный venv (системный Python не трогаем):
+  ```bash
+  uv venv .cf-venv
+  uv pip install --python .cf-venv/bin/python -r requirements-cf.txt
+  ```
+  Тул сам выберет `.cf-venv/bin/python`, если он есть (или `$CF_SOLVE_PYTHON`).
 - Сеть при первом запуске (или после `--refresh-dependencies`): тул скачивает
   Maven-репозиторий ядра из GitHub-релиза MiruTime.
 
@@ -66,7 +72,9 @@ cd /Users/mac/Documents/GitHub/MiruTime-plugin-tester
 
 Переменные окружения: `LUA_LIBS_DIR` — каталог для `require_lib` (иначе тул сам
 копирует `*.lua` из `../external-sources/libs` в `build/lua_libs`),
-`CF_SOLVE_SCRIPT` — путь к CF-скрипту (иначе `./cf_solve.py` в корне проекта).
+`CF_SOLVE_SCRIPT` — путь к CF-скрипту (иначе `./cf_solve.py` в корне проекта),
+`CF_SOLVE_PYTHON` — интерпретатор для CF-скрипта (иначе `./.cf-venv/bin/python`,
+если он есть, иначе `python3`).
 
 ## Exit codes
 

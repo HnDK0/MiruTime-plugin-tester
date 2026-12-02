@@ -16,6 +16,12 @@ Repository: https://github.com/HnDK0/MiruTime-plugin-tester
 - JDK 17+ (Gradle toolchain — 21).
 - `python3` + `DrissionPage` + Brave browser — CF-bypass only
   (optional; without them the tool simply degrades to `CfChallengeRequired`).
+  Recommended install into a local venv (system Python untouched):
+  ```bash
+  uv venv .cf-venv
+  uv pip install --python .cf-venv/bin/python -r requirements-cf.txt
+  ```
+  The tool picks `.cf-venv/bin/python` automatically when present (or `$CF_SOLVE_PYTHON`).
 - Network on the first run (or after `--refresh-dependencies`): the tool
   downloads the core Maven repository from a MiruTime GitHub release.
 
@@ -67,7 +73,8 @@ from `mavenLocal()`.
 Environment variables: `LUA_LIBS_DIR` — directory for `require_lib` (otherwise
 the tool copies `*.lua` from `../external-sources/libs` into `build/lua_libs`),
 `CF_SOLVE_SCRIPT` — path to the CF script (otherwise `./cf_solve.py` at the
-project root).
+project root), `CF_SOLVE_PYTHON` — interpreter for the CF script (otherwise
+`./.cf-venv/bin/python` when present, else `python3`).
 
 ## Exit codes
 

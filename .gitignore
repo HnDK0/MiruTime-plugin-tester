@@ -2,5 +2,8 @@ build/
 .gradle/
 .kotlin/
 .cf_cookies.json
+.cf-venv/
+__pycache__/
+*.pyc
 results/
 .DS_Store

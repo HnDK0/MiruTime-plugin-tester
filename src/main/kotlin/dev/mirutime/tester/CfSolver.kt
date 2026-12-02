@@ -85,7 +85,7 @@ class CfSolver(
     private fun runSolver(url: String): SolverOutput {
         // stderr is INHERITED, not piped: DrissionPage is chatty, and a full
         // stderr pipe would deadlock the reader that only drains stdout.
-        val process = ProcessBuilder("python3", script.absolutePath, url, timeoutSeconds.toString())
+        val process = ProcessBuilder(pythonBin(), script.absolutePath, url, timeoutSeconds.toString())
             .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start()
         val stdout = process.inputStream.bufferedReader().readText()
@@ -94,6 +94,15 @@ class CfSolver(
             throw IllegalStateException("python solver exited with code $exitCode")
         }
         return parseSolverOutput(stdout)
+    }
+
+    // Interpreter resolution: $CF_SOLVE_PYTHON, then the project-local
+    // .cf-venv (created with `uv venv .cf-venv`), then python3 on PATH.
+    private fun pythonBin(): String {
+        System.getenv("CF_SOLVE_PYTHON")?.takeIf { it.isNotBlank() }?.let { return it }
+        val venv = File(System.getProperty("user.dir"), ".cf-venv/bin/python")
+        if (venv.isFile) return venv.absolutePath
+        return "python3"
     }
 
     private fun parseSolverOutput(stdout: String): SolverOutput {
