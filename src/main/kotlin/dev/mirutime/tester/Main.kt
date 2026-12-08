@@ -27,6 +27,7 @@ private val USAGE = """
     |  --chapter-url <url>   Chapter URL for text/page tests
     |  --cf                  No-op: CF bypass is always auto (cookies + on-demand solver)
     |  --auth                 Enable authenticated testing (CF bypass + cookies)
+    |  --webview              Enable webview_fetch/webview_capture via Brave (DrissionPage)
     |
     |Examples:
     |  plugin-tester my-plugin.lua
@@ -64,6 +65,7 @@ fun main(args: Array<String>) {
     var bookUrl: String? = null
     var chapterUrl: String? = null
     var useAuth = false
+    var useWebview = false
     var i = 1
     while (i < args.size) {
         when (args[i]) {
@@ -72,6 +74,7 @@ fun main(args: Array<String>) {
             // No-op: CF bypass is always auto (cookies + on-demand solver).
             "--cf" -> i++
             "--auth" -> { useAuth = true; i++ }
+            "--webview" -> { useWebview = true; i++ }
             else -> i++
         }
     }
@@ -88,6 +91,7 @@ fun main(args: Array<String>) {
     println("  Chapter:   ${chapterUrl ?: "(not provided)"}")
     println("  CF bypass: auto (cookies from .cf_cookies.json, solver on demand)")
     println("  Auth mode:  ${if (useAuth) "enabled (CF bypass for full test)" else "disabled"}")
+    if (useWebview) println("  WebView:    enabled (Brave/DrissionPage)")
     println()
 
     // ── Host wiring ────────────────────────────────────────────────────────
@@ -107,7 +111,7 @@ fun main(args: Array<String>) {
         hostOptions.setUserAgent(domain, CfSolver.SOLVER_OWNER, ua)
     }
     val engine = OkHttp.create()
-    val ssrfGuard = SsrfGuard(InetAddressHostResolver())
+    val ssrfGuard = SsrfGuard(resolver = InetAddressHostResolver())
 
     // One sink for BOTH clients (the plugin's own http_get and the tester's
     // raw fetches): the NETWORK TRACE section shows one chronological list.
@@ -157,6 +161,9 @@ fun main(args: Array<String>) {
         solver = solver,
         ssrfGuard = ssrfGuard,
         trace = traceSink,
+        // Opt-in: without --webview the globals stay uninstalled, so a plugin
+        // sees the plain nil it already handles on a JVM host.
+        webviewFetcher = if (useWebview) { _ -> TesterWebviewFetcher() } else null,
     )
 
     // Load time measures the REAL load: factory.create() runs the chunk with

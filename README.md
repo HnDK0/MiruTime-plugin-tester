@@ -68,13 +68,15 @@ cd /Users/mac/Documents/GitHub/MiruTime-plugin-tester
 | `--url <url>` | URL книги для detail-тестов (иначе автоподбор из каталога) |
 | `--chapter-url <url>` | URL главы (иначе автоподбор из списка глав) |
 | `--auth` | authenticated-режим (CF bypass + cookies) |
+| `--webview` | `webview_fetch`/`webview_capture` через Brave (DrissionPage) |
 | `--cf` | no-op: CF-bypass всегда автоматический |
 
 Переменные окружения: `LUA_LIBS_DIR` — каталог для `require_lib` (иначе тул сам
 копирует `*.lua` из `../external-sources/libs` в `build/lua_libs`),
 `CF_SOLVE_SCRIPT` — путь к CF-скрипту (иначе `./cf_solve.py` в корне проекта),
 `CF_SOLVE_PYTHON` — интерпретатор для CF-скрипта (иначе `./.cf-venv/bin/python`,
-если он есть, иначе `python3`).
+если он есть, иначе `python3`), `WV_CAPTURE_SCRIPT`/`WV_CAPTURE_PYTHON` — то же для
+WebView-скрипта (`wv_capture.py`); фиксированный путь к Brave — только macOS.
 
 ## Exit codes
 

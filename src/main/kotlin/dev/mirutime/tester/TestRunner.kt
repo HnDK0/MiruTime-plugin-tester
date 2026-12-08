@@ -857,7 +857,7 @@ class TestRunner(
                             val stream = streams[i - 1]
                             if (stream.url.isBlank()) {
                                 errors.add("stream[$i]: url is empty")
-                            } else if (!stream.url.startsWith("http://") && !stream.url.startsWith("https://")) {
+                            } else if (!stream.url.isAbsoluteStreamUrl()) {
                                 errors.add("stream[$i]: url is not absolute: '${stream.url}'")
                             }
                             val label = buildString {
@@ -895,6 +895,11 @@ class TestRunner(
 
         return TestResult("video_streams", errors.isEmpty(), errors, details, System.currentTimeMillis() - t0)
     }
+
+    // `mega://` is a first-class stream scheme (native AES-CTR playback), not an
+    // absolute HTTP URL; every other stream still must be http(s).
+    private fun String.isAbsoluteStreamUrl(): Boolean =
+        startsWith("http://") || startsWith("https://") || startsWith("mega://")
 
     // Deep probe for stream[1]: HTTP 200 + a MIME type only prove the URL
     // resolves — not that video bytes come back. Protocol-aware checks:

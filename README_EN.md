@@ -68,13 +68,16 @@ from `mavenLocal()`.
 | `--url <url>` | book URL for detail tests (otherwise auto-picked from the catalog) |
 | `--chapter-url <url>` | chapter URL (otherwise auto-picked from the chapter list) |
 | `--auth` | authenticated mode (CF bypass + cookies) |
+| `--webview` | `webview_fetch`/`webview_capture` via Brave (DrissionPage) |
 | `--cf` | no-op: CF bypass is always automatic |
 
 Environment variables: `LUA_LIBS_DIR` — directory for `require_lib` (otherwise
 the tool copies `*.lua` from `../external-sources/libs` into `build/lua_libs`),
 `CF_SOLVE_SCRIPT` — path to the CF script (otherwise `./cf_solve.py` at the
 project root), `CF_SOLVE_PYTHON` — interpreter for the CF script (otherwise
-`./.cf-venv/bin/python` when present, else `python3`).
+`./.cf-venv/bin/python` when present, else `python3`),
+`WV_CAPTURE_SCRIPT`/`WV_CAPTURE_PYTHON` — the same for the WebView script
+(`wv_capture.py`); the hardcoded Brave path is macOS-only.
 
 ## Exit codes
 
