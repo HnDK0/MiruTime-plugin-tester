@@ -31,4 +31,6 @@ dependencies {
     // Same JVM HTTP engine family as the Android app (OkHttp). CIO's TLS/cf
     // fingerprint is rejected by Cloudflare even with a fresh cf_clearance.
     implementation("io.ktor:ktor-client-okhttp:3.6.1")
+
+    testImplementation(kotlin("test"))
 }

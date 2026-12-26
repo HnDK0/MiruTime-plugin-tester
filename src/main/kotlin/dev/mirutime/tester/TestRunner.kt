@@ -551,65 +551,19 @@ class TestRunner(
         val rating = book.rating
         when {
             rating == null -> details["note"] = "returned nil"
-            else -> validateBookRating(rating.trim(), errors, details)
+            else -> {
+                details["raw_value"] = rating
+                when (val check = checkRating(rating)) {
+                    is RatingCheck.Ok -> {
+                        details["rating"] = check.display
+                        details["rating_score"] = check.score
+                    }
+                    is RatingCheck.Invalid -> check.errors.forEach { errors.add("getBookRating $it") }
+                }
+            }
         }
 
         return TestResult("book_rating", errors.isEmpty(), errors, details, System.currentTimeMillis() - t0)
-    }
-
-    // Exact mirror of NoveLA's parseBookRating (BookRatingViews.kt):
-    // "4.3" -> 4.3; "8.7/10" -> 8.7/10*5 = 4.35; "Rank: 3"/"#12" -> a rank.
-    // Anything the app drops (null) counts as an error here.
-    private fun validateBookRating(
-        s: String,
-        errors: MutableList<String>,
-        details: LinkedHashMap<String, Any>,
-    ) {
-        details["raw_value"] = s
-        if (s.isEmpty()) {
-            errors.add("getBookRating returned empty string")
-            return
-        }
-        val numberMatch = Regex("""\d+(?:[.,]\d+)?""").find(s) ?: run {
-            errors.add("getBookRating string '$s': no numeric value (app shows nothing)")
-            return
-        }
-        val numberStr = numberMatch.value.replace(',', '.')
-        if (Regex("""\brank\b|#\d+""", RegexOption.IGNORE_CASE).containsMatchIn(s)) {
-            val intValue = numberStr.toIntOrNull() ?: run {
-                errors.add("getBookRating rank '$s': non-integer value")
-                return
-            }
-            details["rating"] = numberStr
-            details["rank"] = intValue
-            return
-        }
-        val value = numberStr.toFloat()
-        val scaleMatch = Regex("""/(\d+(?:[.,]\d+)?)""").find(s)
-        val normalized = if (scaleMatch != null) {
-            val scale = scaleMatch.groupValues[1].replace(',', '.').toFloat()
-            if (scale <= 0f || value > scale) {
-                errors.add("getBookRating string '$s': invalid scale (app shows nothing)")
-                return
-            }
-            value / scale * 5f
-        } else {
-            if (value > 5f) {
-                errors.add(
-                    "getBookRating string '$s': bare value > 5 — app shows nothing; " +
-                        "use \"Rating: $value/10\" format for scale 10",
-                )
-                return
-            }
-            value
-        }
-        if (normalized > 5f) {
-            errors.add("getBookRating string '$s': normalized score > 5 (app shows nothing)")
-            return
-        }
-        val display = String.format(Locale.US, "%.1f", normalized).trimEnd('0').trimEnd('.')
-        details["rating"] = display
-        details["rating_score"] = normalized
     }
 
     private fun testBookExtras(book: BookMeta, url: String): TestResult {
@@ -1533,6 +1487,18 @@ class TestRunner(
         }
         if (url.any { it.isWhitespace() }) errors.add("item[$index]: url contains whitespace: '$url'")
 
+        val rating = item.rating
+        if (!rating.isNullOrBlank()) {
+            when (val check = checkRating(rating)) {
+                is RatingCheck.Ok -> details["  rating"] = "${check.display} (raw: $rating)"
+                is RatingCheck.Invalid -> check.errors.forEach { errors.add("item[$index] rating: $it") }
+            }
+        }
+
+        item.topRightBadge?.takeIf { it.isNotEmpty() }?.let { details["  topRightBadge"] = badgeDetail(it) }
+        item.bottomRightBadge?.takeIf { it.isNotEmpty() }?.let { details["  bottomRightBadge"] = badgeDetail(it) }
+        item.bottomLeftBadge?.takeIf { it.isNotEmpty() }?.let { details["  bottomLeftBadge"] = badgeDetail(it) }
+
         if (cover.isNotBlank()) {
             if (!cover.startsWith("http://") && !cover.startsWith("https://")) {
                 errors.add("item[$index]: cover URL is not absolute: '$cover'")
@@ -1850,3 +1816,77 @@ class TestRunner(
         )
     }
 }
+
+internal sealed interface RatingCheck {
+    data class Ok(val display: String, val score: Float) : RatingCheck
+    data class Invalid(val errors: List<String>) : RatingCheck
+}
+
+private const val MAX_BADGE_CHARS = 40
+
+private val RANK_WORD = Regex("""\brank\b""", RegexOption.IGNORE_CASE)
+private val RATING_PREFIX = Regex("""^rating\s*:\s*""", RegexOption.IGNORE_CASE)
+private val RATING_BODY = Regex("""^(-?\d+(?:[.,]\d+)?)(?:\s*/\s*(-?\d+(?:[.,]\d+)?))?$""")
+
+// MiruTime contract: bare 0..5, or N/M scaled to 5 (optional "Rating:"
+// prefix, comma decimals, any Unicode whitespace). A rank word is never a
+// rating. Error strings are relative ("returned empty string", ...) so the
+// caller can prefix getBookRating / item[N] rating.
+internal fun checkRating(raw: String): RatingCheck {
+    val s = raw.replace('\u00A0', ' ').replace('\u202F', ' ').trim()
+    if (s.isEmpty()) return RatingCheck.Invalid(listOf("returned empty string"))
+    if (RANK_WORD.containsMatchIn(s)) {
+        return RatingCheck.Invalid(
+            listOf(
+                "string '$raw': rank is not a rating — pass rank via topRightBadge in catalog",
+            ),
+        )
+    }
+    val body = s.replace(RATING_PREFIX, "").trim()
+    if (body.isEmpty()) {
+        return RatingCheck.Invalid(listOf("string '$raw': no value after \"Rating:\""))
+    }
+    val match = RATING_BODY.matchEntire(body)
+        ?: return RatingCheck.Invalid(
+            listOf("string '$raw': not a number or N/M scale (expected 0..5 or \"Rating: 8.7/10\")"),
+        )
+    val value = match.groupValues[1].replace(',', '.').toFloatOrNull()
+    if (value == null || !value.isFinite() || value < 0f) {
+        return RatingCheck.Invalid(listOf("string '$raw': value must be a finite non-negative number"))
+    }
+    val normalized: Float
+    if (match.groupValues[2].isNotEmpty()) {
+        val scale = match.groupValues[2].replace(',', '.').toFloatOrNull()
+        if (scale == null || !scale.isFinite() || scale <= 0f) {
+            return RatingCheck.Invalid(listOf("string '$raw': scale must be a finite number > 0"))
+        }
+        if (value > scale) {
+            return RatingCheck.Invalid(listOf("string '$raw': value $value exceeds scale $scale"))
+        }
+        normalized = value / scale * 5f
+    } else {
+        if (value > 5f) {
+            return RatingCheck.Invalid(
+                listOf(
+                    "string '$raw': bare value > 5 — MiruTime clamps to 5, " +
+                        "return a scale like \"Rating: ${formatRatingNumber(value)}/10\"",
+                ),
+            )
+        }
+        normalized = value
+    }
+    if (!normalized.isFinite() || normalized < 0f || normalized > 5f) {
+        return RatingCheck.Invalid(listOf("string '$raw': normalized score out of 0..5"))
+    }
+    return RatingCheck.Ok(display = formatRatingNumber(normalized), score = normalized)
+}
+
+private fun formatRatingNumber(n: Float): String =
+    String.format(Locale.US, "%.1f", n).trimEnd('0').trimEnd('.')
+
+internal fun badgeDetail(raw: String): String =
+    if (raw.length > MAX_BADGE_CHARS) {
+        "$raw (${raw.length} chars — app truncates to $MAX_BADGE_CHARS)"
+    } else {
+        raw
+    }
