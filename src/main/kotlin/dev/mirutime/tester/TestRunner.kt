@@ -1783,8 +1783,10 @@ class TestRunner(
         private val BOOK_RATING_FIELDS = setOf("book_rating")
         private val BOOK_EXTRAS_FIELDS = setOf("book_extras")
 
+        // <img> is allowed: html_text keeps illustrations as inline <img> placeholders
+        // and the reader renders them.
         private val HTML_MARKUP =
-            Regex("""<(div|p|span|h[1-6]|img|br|table)[ >]""", RegexOption.IGNORE_CASE)
+            Regex("""<(div|p|span|h[1-6]|br|table)[ >]""", RegexOption.IGNORE_CASE)
 
         private val IMAGE_URL =
             Regex("""https?://[^\s"'<>]+\.(?:jpg|jpeg|png|webp|gif)(?:\?[^\s"'<>]*)?""", RegexOption.IGNORE_CASE)
